@@ -38,3 +38,11 @@ test('logs request start and completion without logging the token', async () => 
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+test('selects the optimized mode by default and preserves the original mode', async () => {
+  const { resolveRenderMode } = await import('../src/server.mjs');
+  assert.equal(resolveRenderMode(), 'optimized');
+  assert.equal(resolveRenderMode('optimized'), 'optimized');
+  assert.equal(resolveRenderMode('original'), 'original');
+  assert.throws(() => resolveRenderMode('unexpected'), /POC_RENDER_MODE/);
+});

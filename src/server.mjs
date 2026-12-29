@@ -5,6 +5,11 @@ import path from 'node:path';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+export function resolveRenderMode(value = 'optimized') {
+  if (value !== 'optimized' && value !== 'original') throw new Error('Invalid POC_RENDER_MODE');
+  return value;
+}
+
 export function createApp({ token, generate }) {
   const app = express();
   let busy = false;
@@ -37,7 +42,7 @@ export function createApp({ token, generate }) {
   return app;
 }
 
-async function generatePdf(port) {
+async function generatePdf(port, mode) {
   const { default: puppeteer } = await import('puppeteer-core');
   const origin = `http://127.0.0.1:${port}`;
   let browser;
@@ -68,8 +73,9 @@ async function generatePdf(port) {
     await page.goto(origin + '/assets/index.html', { waitUntil: 'load', timeout: 30000 });
     console.log('poc_stage page_load_completed');
     await page.waitForFunction(() => typeof window.runPoc === 'function');
+    console.log('poc_stage render_mode', mode);
     console.log('poc_stage evaluation_started');
-    const result = await page.evaluate(() => window.runPoc());
+    const result = await page.evaluate(mode => window.runPoc(mode), mode);
     console.log('poc_stage evaluation_completed');
     console.log(JSON.stringify({ event: 'render_complete', renderMs: result.renderMs,
       totalMs: result.totalMs, pages: result.pages, photos: result.photos, nodeRssBytes: process.memoryUsage().rss }));
@@ -83,6 +89,7 @@ async function generatePdf(port) {
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const token = process.env.POC_TOKEN;
   if (!token || token.length < 32) throw new Error('Set POC_TOKEN to a random secret of at least 32 characters');
+  const mode = resolveRenderMode(process.env.POC_RENDER_MODE);
   const port = Number(process.env.PORT || 3000);
-  createApp({ token, generate: () => generatePdf(port) }).listen(port, '0.0.0.0', () => console.log(`Listening on ${port}`));
+  createApp({ token, generate: () => generatePdf(port, mode) }).listen(port, '0.0.0.0', () => console.log(`Listening on ${port}`));
 }

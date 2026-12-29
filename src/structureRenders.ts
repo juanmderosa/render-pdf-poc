@@ -99,7 +99,7 @@ export async function getStructureRenders(
   budget: GeneradorBudget,
   roofSlopes: 1 | 2 = 2,
   /** Para el PDF: sin croquis y fotos un poco más chicas (más rápido en el celular) */
-  { soloFotos = false }: { soloFotos?: boolean } = {},
+  { soloFotos = false, serverTest = false }: { soloFotos?: boolean; serverTest?: boolean } = {},
 ): Promise<StructureRenders> {
   const iframe = document.createElement("iframe");
   iframe.setAttribute("aria-hidden", "true");
@@ -108,12 +108,12 @@ export async function getStructureRenders(
     position: "fixed",
     left: "-10000px",
     top: "0",
-    width: soloFotos ? "1500px" : "1800px",
-    height: soloFotos ? "1000px" : "1200px",
+    width: serverTest ? "1200px" : soloFotos ? "1500px" : "1800px",
+    height: serverTest ? "800px" : soloFotos ? "1000px" : "1200px",
     border: "0",
   });
   // liviano=1: sin multiplicar la resolución por la pantalla del celular
-  iframe.src = `${getGeneradorURL(budget, roofSlopes)}&liviano=1`;
+  iframe.src = `${getGeneradorURL(budget, roofSlopes)}&liviano=1${serverTest ? "&serverTest=1" : ""}`;
   document.body.appendChild(iframe);
 
   try {

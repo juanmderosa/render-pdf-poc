@@ -19,6 +19,7 @@ Install Node 22+ and a compatible Chromium, then run `npm install`, `npm run bui
 - `POC_TOKEN`: a random secret of at least 32 characters; do not commit it.
 - `CHROME_PATH`: absolute path to the Chromium executable. The default is `/usr/bin/chromium`.
 - `PORT`: optional; defaults to 3000.
+- `POC_RENDER_MODE`: `optimized` (default) or `original` for comparison. The optimized mode reduces 3D texture and shadow sizes, disables antialiasing, and uses a 1200 × 800 viewport for the generator. It may alter appearance; inspect the PDF before accepting it.
 
 Run `npm start`. Use the request below, substituting the actual server URL and token. The endpoint only accepts the built-in fixture.
 

@@ -1064,10 +1064,11 @@
         const ybot = (x) =>
           UNO ? Ye - G.d + s * x : Ye - G.d + s * (x <= G.L / 2 ? x : G.L - x); // cara inferior cabreada
 
+        const SERVER_TEST = new URLSearchParams(location.search).get('serverTest') === '1';
         const canvas = document.getElementById("scene");
         const renderer = new THREE.WebGLRenderer({
           canvas,
-          antialias: true,
+          antialias: !SERVER_TEST,
           alpha: true,
           preserveDrawingBuffer: true,
         });
@@ -1086,8 +1087,8 @@
         // cielo equirectangular (fondo + reflejos del metal), con sol, nubes y línea de árboles
         const SUN_DIR = new THREE.Vector3(0.55, 0.62, -0.56).normalize();
         function skyEquirect() {
-          const W = 4096,
-            H = 2048,
+          const W = SERVER_TEST ? 2048 : 4096,
+            H = SERVER_TEST ? 1024 : 2048,
             c = document.createElement("canvas");
           c.width = W;
           c.height = H;
@@ -1217,7 +1218,7 @@
           .multiplyScalar(30)
           .add(new THREE.Vector3(G.L / 2, 0, G.LG / 2));
         sun.castShadow = true;
-        sun.shadow.mapSize.set(LIVIANO ? 2048 : 4096, LIVIANO ? 2048 : 4096);
+        sun.shadow.mapSize.set(SERVER_TEST ? 1024 : LIVIANO ? 2048 : 4096, SERVER_TEST ? 1024 : LIVIANO ? 2048 : 4096);
         sun.shadow.radius = 3;
         const SR = Math.max(G.L, G.LG) * 0.9 + 6;
         Object.assign(sun.shadow.camera, {
@@ -1264,7 +1265,7 @@
           return s2;
         }
         const AREA = Math.max(90, Math.max(G.L, G.LG) + 50),
-          TPX = 2048;
+          TPX = SERVER_TEST ? 1024 : 2048;
         const terrenoTex = (() => {
           const c = document.createElement("canvas");
           c.width = c.height = TPX;
