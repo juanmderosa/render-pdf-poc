@@ -2613,8 +2613,11 @@
         };
         document.getElementById("bFotos").onclick = () => remecoFotos(true);
         // para la calculadora: devuelve las fotos y los croquis como imágenes (data URL), sin descargar nada
-        function fotoURL() {
+        function fotoURL(diagnose = false) {
+          if (diagnose) console.log('poc_stage principal_render_started');
           galpon.render();
+          if (diagnose) console.log('poc_stage principal_render_completed');
+          if (diagnose) console.log('poc_stage principal_composite_started');
           const a = document.getElementById("cielo"),
             b = document.getElementById("scene");
           const c = document.createElement("canvas");
@@ -2623,8 +2626,12 @@
           const g = c.getContext("2d");
           g.drawImage(a, 0, 0, c.width, c.height);
           g.drawImage(b, 0, 0);
+          if (diagnose) console.log('poc_stage principal_composite_completed');
+          if (diagnose) console.log('poc_stage principal_jpeg_started');
+          const src = c.toDataURL("image/jpeg", 0.88);
+          if (diagnose) console.log('poc_stage principal_jpeg_completed');
           return {
-            src: c.toDataURL("image/jpeg", 0.88),
+            src,
             w: c.width,
             h: c.height,
           };
@@ -2653,9 +2660,11 @@
         }
         // cotas (medidas) dibujadas sobre una foto: ancho, largo, alto y cumbrera
         function cotas(img) {
-          return new Promise((ok) => {
+          return new Promise((ok, fail) => {
             const im = new Image();
             im.onload = () => {
+              console.log('poc_stage principal_annotation_image_loaded');
+              try {
               const W = img.w,
                 Hh = img.h,
                 c = document.createElement("canvas");
@@ -2744,8 +2753,13 @@
                   m(C.alto + C.ancho * C.pendiente) + " m",
                   true,
                 );
+              console.log('poc_stage principal_annotation_jpeg_started');
               ok({ src: c.toDataURL("image/jpeg", 0.9), w: W, h: Hh });
+              console.log('poc_stage principal_annotation_jpeg_completed');
+              } catch (error) { fail(error); }
             };
+            im.onerror = () => fail(new Error('Unable to load image for dimensions'));
+            console.log('poc_stage principal_annotation_image_loading');
             im.src = img.src;
           });
         }
@@ -2762,8 +2776,15 @@
           galpon.setModo("full");
           galpon.abrir(false, true);
           galpon.encuadrar(-0.62, -1, 0.2, Math.max(0.9, C.ancho * 0.06) + 0.6);
+          console.log('poc_stage principal_positioned');
           await wait(250);
-          const principal = { titulo: "Medidas", ...(await cotas(fotoURL())) };
+          console.log('poc_stage principal_wait_completed');
+          console.log('poc_stage principal_photo_started');
+          const principalPhoto = fotoURL(true);
+          console.log('poc_stage principal_photo_completed');
+          console.log('poc_stage principal_annotations_started');
+          const principal = { titulo: "Medidas", ...(await cotas(principalPhoto)) };
+          console.log('poc_stage principal_annotations_completed');
           console.log('poc_stage image_completed principal');
           const fotos = [];
           for (const [v, mo, ab, t] of tomas) {
