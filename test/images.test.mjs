@@ -16,7 +16,7 @@ async function makeGenerator(failAt = Infinity) {
     fotoURL: () => { if (++calls === failAt) throw new Error('capture failed'); return { src: 'data:image/jpeg;base64,eA==', w: 10, h: 10 }; },
     console: { log: (...items) => logs.push(items.join(' ')) } };
   vm.runInNewContext(html.slice(start, end), context);
-  return { run: () => context.window.remecoImagenes({ croquis: false }), logs };
+  return { run: (options = {}) => context.window.remecoImagenes({ croquis: false, ...options }), logs };
 }
 
 test('logs the start and completion of the principal image and every view', async () => {
@@ -46,4 +46,12 @@ test('fails instead of hanging when the image used for dimensions cannot load', 
     context.cotas({ src: 'data:invalid' }),
     new Promise((_, reject) => setTimeout(() => reject(new Error('still pending')), 100)),
   ]), /Unable to load image for dimensions/);
+});
+test('generates only the principal image when maxFotos is zero, and adds views incrementally', async () => {
+  for (const count of [0, 1, 2, 5]) {
+    const { run } = await makeGenerator();
+    const result = await run({ maxFotos: count });
+    assert.ok(result.principal);
+    assert.equal(result.fotos.length, count);
+  }
 });

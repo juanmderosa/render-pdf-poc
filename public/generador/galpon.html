@@ -2804,7 +2804,9 @@
           console.log('poc_stage principal_annotations_completed');
           console.log('poc_stage image_completed principal');
           const fotos = [];
+          const maxFotos = Number.isInteger(op.maxFotos) ? Math.max(0, Math.min(tomas.length, op.maxFotos)) : tomas.length;
           for (const [v, mo, ab, t] of tomas) {
+            if (fotos.length >= maxFotos) break;
             if (ab && !C.porton) continue;
             console.log('poc_stage image_started', v);
             galpon.setModo(mo);

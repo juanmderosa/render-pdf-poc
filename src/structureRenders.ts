@@ -99,7 +99,7 @@ export async function getStructureRenders(
   budget: GeneradorBudget,
   roofSlopes: 1 | 2 = 2,
   /** Para el PDF: sin croquis y fotos un poco más chicas (más rápido en el celular) */
-  { soloFotos = false, serverTest = false }: { soloFotos?: boolean; serverTest?: boolean } = {},
+  { soloFotos = false, serverTest = false, maxFotos }: { soloFotos?: boolean; serverTest?: boolean; maxFotos?: number } = {},
 ): Promise<StructureRenders> {
   const iframe = document.createElement("iframe");
   iframe.setAttribute("aria-hidden", "true");
@@ -118,12 +118,12 @@ export async function getStructureRenders(
 
   try {
     console.log('poc_stage generator_wait_started');
-    const win = await new Promise<Window & { remecoImagenes?: (op?: { croquis?: boolean }) => Promise<GeneradorResultado> }>(
+    const win = await new Promise<Window & { remecoImagenes?: (op?: { croquis?: boolean; maxFotos?: number }) => Promise<GeneradorResultado> }>(
       (resolve, reject) => {
         const inicio = Date.now();
         const check = () => {
           const w = iframe.contentWindow as
-            | (Window & { remecoListo?: boolean; remecoImagenes?: (op?: { croquis?: boolean }) => Promise<GeneradorResultado> })
+            | (Window & { remecoListo?: boolean; remecoImagenes?: (op?: { croquis?: boolean; maxFotos?: number }) => Promise<GeneradorResultado> })
             | null;
           if (w?.remecoListo && w.remecoImagenes) return resolve(w);
           if (Date.now() - inicio > TIMEOUT_MS)
@@ -136,7 +136,7 @@ export async function getStructureRenders(
 
     console.log('poc_stage generator_ready');
     console.log('poc_stage generator_images_started');
-    const { principal, fotos, croquis } = await win.remecoImagenes!({ croquis: !soloFotos });
+    const { principal, fotos, croquis } = await win.remecoImagenes!({ croquis: !soloFotos, maxFotos });
     console.log('poc_stage generator_images_completed');
     return {
       principal: principal

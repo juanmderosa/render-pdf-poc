@@ -7,7 +7,7 @@ function fakeBrowser({ fail = false, hang = false, hangClose = false } = {}) {
   const browser = { connected: true, async newPage() {
     const page = { closed: 0, setDefaultTimeout() {}, async setViewport() {}, async setRequestInterception() {}, on() {},
       async goto() {}, async waitForFunction() {},
-      async evaluate() { if (hang) return new Promise(() => {}); if (fail) throw new Error('page failed'); return { pdf: Buffer.from('%PDF-1.4').toString('base64'), pages: 2, photos: 5, renderMs: 1, totalMs: 2 }; },
+      async evaluate(_fn, options) { page.options = options; if (hang) return new Promise(() => {}); if (fail) throw new Error('page failed'); return { pdf: Buffer.from('%PDF-1.4').toString('base64'), pages: 2, photos: 5, renderMs: 1, totalMs: 2 }; },
       async close() { page.closed++; if (hangClose) return new Promise(() => {}); } };
     pages.push(page); return page;
   }, async close() { browserCloses++; } };
@@ -34,4 +34,11 @@ test('reports fatal cleanup failure rather than hanging indefinitely', async () 
   const f = fakeBrowser({ hang: true, hangClose: true }); let fatal = 0;
   const render = createRenderer({ browser: f.browser, port: 3000, mode: 'optimized', timeoutMs: 30, cleanupTimeoutMs: 30, onUnrecoverable: () => { fatal++; } });
   await assert.rejects(render(), /timed out/); assert.equal(fatal, 1);
+});
+
+test('passes the configured photo count into the browser evaluation', async () => {
+  const f = fakeBrowser();
+  const render = createRenderer({ browser: f.browser, port: 3000, mode: 'optimized', extraPhotos: 2 });
+  await render();
+  assert.deepEqual(f.pages[0].options, { mode: 'optimized', extraPhotos: 2 });
 });

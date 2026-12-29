@@ -13,11 +13,11 @@ const budget = {
   address: { address: "Localidad de prueba" }, created_at: "2026-12-01T12:00:00Z",
 } as any;
 
-(window as any).runPoc = async (mode: "optimized" | "original" = "optimized") => {
+(window as any).runPoc = async ({ mode = "optimized", extraPhotos = 0 }: { mode?: "optimized" | "original"; extraPhotos?: number } = {}) => {
   const start = performance.now();
   console.log('poc_stage images_started');
-  const renders = await getStructureRenders(budget, 2, { soloFotos: true, serverTest: mode === "optimized" });
-  if (!renders.principal?.src?.startsWith("data:image/") || renders.fotos.length < 4 ||
+  const renders = await getStructureRenders(budget, 2, { soloFotos: true, serverTest: mode === "optimized", maxFotos: extraPhotos });
+  if (!renders.principal?.src?.startsWith("data:image/") || renders.fotos.length !== extraPhotos ||
       renders.fotos.some((photo) => !photo.src.startsWith("data:image/"))) {
     throw new Error("Missing expected 3D images; PDF generation aborted");
   }

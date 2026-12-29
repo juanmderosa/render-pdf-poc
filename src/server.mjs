@@ -9,12 +9,15 @@ export const chromiumArgs = Object.freeze([
   '--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage',
   '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
 ]);
+export function resolveExtraPhotos(value = '0') {
+  if (!/^[0-5]$/.test(value)) throw new Error('Invalid POC_EXTRA_PHOTOS');
+  return Number(value);
+}
 
 export function resolveRenderMode(value = 'optimized') {
   if (value !== 'optimized' && value !== 'original') throw new Error('Invalid POC_RENDER_MODE');
   return value;
 }
-
 export function createApp({ token, generate }) {
   const app = express();
   let busy = false;
@@ -47,7 +50,7 @@ export function createApp({ token, generate }) {
   return app;
 }
 
-export function createRenderer({ browser, port, mode, timeoutMs = 120000, cleanupTimeoutMs = 5000, onUnrecoverable = () => {} }) {
+export function createRenderer({ browser, port, mode, extraPhotos = 0, timeoutMs = 120000, cleanupTimeoutMs = 5000, onUnrecoverable = () => {} }) {
   const origin = `http://127.0.0.1:${port}`;
   return async function generatePdf() {
     let page;
@@ -76,8 +79,9 @@ export function createRenderer({ browser, port, mode, timeoutMs = 120000, cleanu
       console.log('poc_stage page_load_completed');
       await opened.waitForFunction(() => typeof window.runPoc === 'function');
       console.log('poc_stage render_mode', mode);
+      console.log('poc_stage extra_photos', extraPhotos);
       console.log('poc_stage evaluation_started');
-      const result = await opened.evaluate(mode => window.runPoc(mode), mode);
+      const result = await opened.evaluate(options => window.runPoc(options), { mode, extraPhotos });
       console.log('poc_stage evaluation_completed');
       console.log(JSON.stringify({ event: 'render_complete', renderMs: result.renderMs,
         totalMs: result.totalMs, pages: result.pages, photos: result.photos, nodeRssBytes: process.memoryUsage().rss }));
@@ -112,6 +116,7 @@ async function startServer() {
   const token = process.env.POC_TOKEN;
   if (!token || token.length < 32) throw new Error('Set POC_TOKEN to a random secret of at least 32 characters');
   const mode = resolveRenderMode(process.env.POC_RENDER_MODE);
+  const extraPhotos = resolveExtraPhotos(process.env.POC_EXTRA_PHOTOS);
   const port = Number(process.env.PORT || 3000);
   const { default: puppeteer } = await import('puppeteer-core');
   console.log('poc_stage browser_launch_started');
@@ -122,7 +127,7 @@ async function startServer() {
   browser.on('disconnected', () => {
     if (!stopping) { console.error('browser_disconnected'); process.exit(1); }
   });
-  const generate = createRenderer({ browser, port, mode, onUnrecoverable: () => { console.error('renderer_unrecoverable'); process.exit(1); } });
+  const generate = createRenderer({ browser, port, mode, extraPhotos, onUnrecoverable: () => { console.error('renderer_unrecoverable'); process.exit(1); } });
   const server = createApp({ token, generate }).listen(port, '0.0.0.0', () => console.log(`Listening on ${port}`));
   const shutdown = () => {
     if (stopping) return;

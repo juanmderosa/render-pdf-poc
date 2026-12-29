@@ -71,3 +71,10 @@ test('launch options explicitly select SwiftShader while preserving POC flags', 
     assert.ok(chromiumArgs.includes(flag), flag);
   }
 });
+
+test('validates the requested number of extra photos', async () => {
+  const { resolveExtraPhotos } = await import('../src/server.mjs');
+  assert.equal(resolveExtraPhotos(), 0);
+  for (const value of ['0', '1', '2', '3', '4', '5']) assert.equal(resolveExtraPhotos(value), Number(value));
+  for (const value of ['', '-1', '6', '1.5', 'abc', ' 1']) assert.throws(() => resolveExtraPhotos(value), /POC_EXTRA_PHOTOS/);
+});
