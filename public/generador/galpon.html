@@ -2621,11 +2621,18 @@
           const a = document.getElementById("cielo"),
             b = document.getElementById("scene");
           const c = document.createElement("canvas");
+          if (diagnose) console.log('poc_stage principal_canvas_created');
           c.width = b.width;
           c.height = b.height;
+          if (diagnose) console.log('poc_stage principal_canvas_sized');
           const g = c.getContext("2d");
+          if (diagnose) console.log('poc_stage principal_context_ready');
+          if (diagnose) console.log('poc_stage principal_sky_started');
           g.drawImage(a, 0, 0, c.width, c.height);
+          if (diagnose) console.log('poc_stage principal_sky_completed');
+          if (diagnose) console.log('poc_stage principal_scene_started');
           g.drawImage(b, 0, 0);
+          if (diagnose) console.log('poc_stage principal_scene_completed');
           if (diagnose) console.log('poc_stage principal_composite_completed');
           if (diagnose) console.log('poc_stage principal_jpeg_started');
           const src = c.toDataURL("image/jpeg", 0.88);
