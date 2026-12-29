@@ -2758,14 +2758,17 @@
             ["iso", "frame", false, "Estructura"],
             ["interior", "full", false, "Interior"],
           ];
+          console.log('poc_stage image_started principal');
           galpon.setModo("full");
           galpon.abrir(false, true);
           galpon.encuadrar(-0.62, -1, 0.2, Math.max(0.9, C.ancho * 0.06) + 0.6);
           await wait(250);
           const principal = { titulo: "Medidas", ...(await cotas(fotoURL())) };
+          console.log('poc_stage image_completed principal');
           const fotos = [];
           for (const [v, mo, ab, t] of tomas) {
             if (ab && !C.porton) continue;
+            console.log('poc_stage image_started', v);
             galpon.setModo(mo);
             galpon.abrir(ab, true);
             if (v === "foto2") galpon.encuadrar(1, -0.85, 0.16, 0.3);
@@ -2774,6 +2777,7 @@
             else galpon.setVista(v, true);
             await wait(250);
             fotos.push({ titulo: t, ...fotoURL() });
+            console.log('poc_stage image_completed', v);
           }
           galpon.setModo("full");
           galpon.abrir(false, true);
