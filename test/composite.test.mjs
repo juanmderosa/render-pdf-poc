@@ -25,6 +25,7 @@ test('logs each canvas composition step without changing image output', async ()
   assert.equal(result.src, 'data:image/jpeg;base64,eA==');
   assert.equal(result.w, 1200); assert.equal(result.h, 800);
   assert.deepEqual(calls, ['sky', 'scene']);
+  assert.ok(logs.includes('poc_stage principal_source_dimensions 1200 800'));
   for (const name of ['canvas_created','canvas_sized','context_ready','sky_started','sky_completed','scene_started','scene_completed'])
     assert.ok(logs.includes(`poc_stage principal_${name}`), name);
 });

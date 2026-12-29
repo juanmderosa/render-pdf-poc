@@ -20,7 +20,7 @@ Install Node 22+ and a compatible Chromium, then run `npm install`, `npm run bui
 - `CHROME_PATH`: absolute path to the Chromium executable. The default is `/usr/bin/chromium`.
 - `PORT`: optional; defaults to 3000.
 - `POC_EXTRA_PHOTOS`: integer `0` to `5` (default `0`). The principal image is always generated; the value is how many additional views to generate. In Render, update the environment variable and redeploy for each experiment. The PDF displays at most four additional views; when five are generated, the front view is omitted from the grid.
-- `POC_RENDER_MODE`: `optimized` (default) or `original` for comparison. The optimized mode reduces 3D texture and shadow sizes, disables antialiasing, and uses a 1200 × 800 viewport for the generator. It may alter appearance; inspect the PDF before accepting it.
+- `POC_RENDER_MODE`: `optimized` (default) or `original` for comparison. The optimized mode reduces 3D texture and shadow sizes, disables antialiasing, and uses a 600 × 400 viewport for the generator. It may alter appearance; inspect the PDF before accepting it.
 
 Run `npm start`. Use the request below, substituting the actual server URL and token. The endpoint only accepts the built-in fixture.
 

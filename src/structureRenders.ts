@@ -108,8 +108,8 @@ export async function getStructureRenders(
     position: "fixed",
     left: "-10000px",
     top: "0",
-    width: serverTest ? "1200px" : soloFotos ? "1500px" : "1800px",
-    height: serverTest ? "800px" : soloFotos ? "1000px" : "1200px",
+    width: serverTest ? "600px" : soloFotos ? "1500px" : "1800px",
+    height: serverTest ? "400px" : soloFotos ? "1000px" : "1200px",
     border: "0",
   });
   // liviano=1: sin multiplicar la resolución por la pantalla del celular

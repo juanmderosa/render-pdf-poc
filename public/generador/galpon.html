@@ -2630,6 +2630,7 @@
           if (diagnose) console.log('poc_stage principal_composite_started');
           const a = document.getElementById("cielo"),
             b = document.getElementById("scene");
+          if (diagnose) console.log('poc_stage principal_source_dimensions', b.width, b.height);
           const c = document.createElement("canvas");
           if (diagnose) console.log('poc_stage principal_canvas_created');
           c.width = b.width;
