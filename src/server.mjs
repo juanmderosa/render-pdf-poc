@@ -5,6 +5,11 @@ import path from 'node:path';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+export const chromiumArgs = Object.freeze([
+  '--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage',
+  '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+]);
+
 export function resolveRenderMode(value = 'optimized') {
   if (value !== 'optimized' && value !== 'original') throw new Error('Invalid POC_RENDER_MODE');
   return value;
@@ -111,7 +116,7 @@ async function startServer() {
   const { default: puppeteer } = await import('puppeteer-core');
   console.log('poc_stage browser_launch_started');
   const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/chromium',
-    headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader'] });
+    headless: true, args: [...chromiumArgs] });
   console.log('poc_stage browser_launch_completed');
   let stopping = false;
   browser.on('disconnected', () => {

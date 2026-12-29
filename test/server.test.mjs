@@ -64,3 +64,10 @@ test('rejects overlapping renders and accepts a request after completion', async
     assert.equal((await fetch(`${base}/render`, options)).status, 200);
   } finally { release(); server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });
+
+test('launch options explicitly select SwiftShader while preserving POC flags', async () => {
+  const { chromiumArgs } = await import('../src/server.mjs');
+  for (const flag of ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']) {
+    assert.ok(chromiumArgs.includes(flag), flag);
+  }
+});
