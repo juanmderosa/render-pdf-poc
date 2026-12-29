@@ -15,15 +15,19 @@ const budget = {
 
 (window as any).runPoc = async () => {
   const start = performance.now();
+  console.log('poc_stage images_started');
   const renders = await getStructureRenders(budget, 2, { soloFotos: true });
   if (!renders.principal?.src?.startsWith("data:image/") || renders.fotos.length < 4 ||
       renders.fotos.some((photo) => !photo.src.startsWith("data:image/"))) {
     throw new Error("Missing expected 3D images; PDF generation aborted");
   }
+  console.log('poc_stage images_completed');
   const renderMs = Math.round(performance.now() - start);
+  console.log('poc_stage pdf_started');
   const pdf = await buildRemecoStructurePDF(budget, {
     dollarQuote: 1000, ivaPercentage: 21, roofSlopes: 2, includeRenders: true, budgetNumber: 1,
   }, renders);
+  console.log('poc_stage pdf_completed');
   if (pdf.getNumberOfPages() !== 2) throw new Error("Expected a two-page PDF");
   return { pdf: pdf.output("datauristring").split(",")[1], pages: pdf.getNumberOfPages(),
     photos: renders.fotos.length, renderMs, totalMs: Math.round(performance.now() - start) };

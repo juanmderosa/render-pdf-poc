@@ -117,6 +117,7 @@ export async function getStructureRenders(
   document.body.appendChild(iframe);
 
   try {
+    console.log('poc_stage generator_wait_started');
     const win = await new Promise<Window & { remecoImagenes?: (op?: { croquis?: boolean }) => Promise<GeneradorResultado> }>(
       (resolve, reject) => {
         const inicio = Date.now();
@@ -133,7 +134,10 @@ export async function getStructureRenders(
       },
     );
 
+    console.log('poc_stage generator_ready');
+    console.log('poc_stage generator_images_started');
     const { principal, fotos, croquis } = await win.remecoImagenes!({ croquis: !soloFotos });
+    console.log('poc_stage generator_images_completed');
     return {
       principal: principal
         ? {
@@ -159,6 +163,7 @@ export async function getStructureRenders(
     };
   } catch (error) {
     console.error(error);
+    console.log('poc_stage generator_failed');
     return { principal: null, fotos: [], croquis: [] };
   } finally {
     iframe.remove();

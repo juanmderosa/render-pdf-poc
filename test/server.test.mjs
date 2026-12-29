@@ -19,3 +19,22 @@ test('only authorized requests can obtain a PDF and failures are not successful'
     assert.equal((await fetch(`${base}/render`, options)).status, 500);
   } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });
+
+test('logs request start and completion without logging the token', async () => {
+  const entries = [];
+  const original = console.log;
+  console.log = (...args) => entries.push(args.join(' '));
+  const server = createApp({ token: 'private-test-secret', generate: async () => Buffer.from('%PDF-1.4\n%%EOF') }).listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  try {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/render`, { method: 'POST', headers: { authorization: 'Bearer private-test-secret' } });
+    assert.equal(response.status, 200);
+    assert.match(entries.join('\n'), /render_request_started/);
+    assert.match(entries.join('\n'), /render_request_completed/);
+    assert.doesNotMatch(entries.join('\n'), /private-test-secret/);
+  } finally {
+    console.log = original;
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
+});

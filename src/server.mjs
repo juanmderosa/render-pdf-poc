@@ -21,11 +21,13 @@ export function createApp({ token, generate }) {
     if (busy) return res.status(429).json({ error: 'Render already in progress' });
     busy = true;
     const start = performance.now();
+    console.log('poc_stage render_request_started');
     try {
       const pdf = await generate();
       if (!Buffer.isBuffer(pdf) || pdf.subarray(0, 5).toString() !== '%PDF-') throw new Error('Invalid PDF');
       res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="poc.pdf"',
         'Cache-Control': 'no-store', 'X-Duration-Ms': String(Math.round(performance.now() - start)) });
+      console.log('poc_stage render_request_completed');
       return res.send(pdf);
     } catch (error) {
       console.error('render_failed', error.message);
@@ -41,10 +43,12 @@ async function generatePdf(port) {
   let browser;
   let timer;
   try {
+    console.log('poc_stage browser_launch_started');
     browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/chromium',
       headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage',
         '--enable-unsafe-swiftshader'] });
-    timer = setTimeout(() => { void browser.close(); }, 120000);
+    console.log('poc_stage browser_launch_completed');
+    timer = setTimeout(() => { console.error('poc_stage browser_timeout_close_started'); void browser.close(); }, 120000);
     const page = await browser.newPage();
     page.setDefaultTimeout(60000);
     await page.setViewport({ width: 1500, height: 1000, deviceScaleFactor: 1 });
@@ -54,10 +58,19 @@ async function generatePdf(port) {
       if (url.startsWith(origin + '/') || url.startsWith('data:') || url.startsWith('blob:')) void request.continue();
       else void request.abort();
     });
+    page.on('console', message => {
+      const text = message.text();
+      if (text.startsWith('poc_stage ')) console.log(text);
+      else if (message.type() === 'error') console.error('browser_console_error', text.slice(0, 500));
+    });
     page.on('pageerror', error => console.error('browser_error', error.message));
+    console.log('poc_stage page_load_started');
     await page.goto(origin + '/assets/index.html', { waitUntil: 'load', timeout: 30000 });
+    console.log('poc_stage page_load_completed');
     await page.waitForFunction(() => typeof window.runPoc === 'function');
+    console.log('poc_stage evaluation_started');
     const result = await page.evaluate(() => window.runPoc());
+    console.log('poc_stage evaluation_completed');
     console.log(JSON.stringify({ event: 'render_complete', renderMs: result.renderMs,
       totalMs: result.totalMs, pages: result.pages, photos: result.photos, nodeRssBytes: process.memoryUsage().rss }));
     return Buffer.from(result.pdf, 'base64');
