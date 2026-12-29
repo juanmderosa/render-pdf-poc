@@ -46,3 +46,21 @@ test('selects the optimized mode by default and preserves the original mode', as
   assert.equal(resolveRenderMode('original'), 'original');
   assert.throws(() => resolveRenderMode('unexpected'), /POC_RENDER_MODE/);
 });
+
+test('rejects overlapping renders and accepts a request after completion', async () => {
+  let release, started;
+  const began = new Promise(resolve => { started = resolve; });
+  const gate = new Promise(resolve => { release = resolve; });
+  const server = createApp({ token: 'test-secret', generate: async () => { started(); await gate; return Buffer.from('%PDF-1.4'); } }).listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const options = { method: 'POST', headers: { authorization: 'Bearer test-secret' } };
+  try {
+    const first = fetch(`${base}/render`, options);
+    await began;
+    assert.equal((await fetch(`${base}/render`, options)).status, 429);
+    release();
+    assert.equal((await first).status, 200);
+    assert.equal((await fetch(`${base}/render`, options)).status, 200);
+  } finally { release(); server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});

@@ -42,54 +42,93 @@ export function createApp({ token, generate }) {
   return app;
 }
 
-async function generatePdf(port, mode) {
-  const { default: puppeteer } = await import('puppeteer-core');
+export function createRenderer({ browser, port, mode, timeoutMs = 120000, cleanupTimeoutMs = 5000, onUnrecoverable = () => {} }) {
   const origin = `http://127.0.0.1:${port}`;
-  let browser;
-  let timer;
-  try {
-    console.log('poc_stage browser_launch_started');
-    browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/chromium',
-      headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage',
-        '--enable-unsafe-swiftshader'] });
-    console.log('poc_stage browser_launch_completed');
-    timer = setTimeout(() => { console.error('poc_stage browser_timeout_close_started'); void browser.close(); }, 120000);
-    const page = await browser.newPage();
-    page.setDefaultTimeout(60000);
-    await page.setViewport({ width: 1500, height: 1000, deviceScaleFactor: 1 });
-    await page.setRequestInterception(true);
-    page.on('request', request => {
-      const url = request.url();
-      if (url.startsWith(origin + '/') || url.startsWith('data:') || url.startsWith('blob:')) void request.continue();
-      else void request.abort();
+  return async function generatePdf() {
+    let page;
+    let timedOut = false;
+    let timer;
+    const operation = async () => {
+      const opened = await browser.newPage();
+      page = opened;
+      if (timedOut) { await opened.close(); throw new Error('Render timed out'); }
+      opened.setDefaultTimeout(60000);
+      await opened.setViewport({ width: 1500, height: 1000, deviceScaleFactor: 1 });
+      await opened.setRequestInterception(true);
+      opened.on('request', request => {
+        const url = request.url();
+        if (url.startsWith(origin + '/') || url.startsWith('data:') || url.startsWith('blob:')) void request.continue();
+        else void request.abort();
+      });
+      opened.on('console', message => {
+        const text = message.text();
+        if (text.startsWith('poc_stage ')) console.log(text);
+        else if (message.type() === 'error') console.error('browser_console_error', text.slice(0, 500));
+      });
+      opened.on('pageerror', error => console.error('browser_error', error.message));
+      console.log('poc_stage page_load_started');
+      await opened.goto(origin + '/assets/index.html', { waitUntil: 'load', timeout: 30000 });
+      console.log('poc_stage page_load_completed');
+      await opened.waitForFunction(() => typeof window.runPoc === 'function');
+      console.log('poc_stage render_mode', mode);
+      console.log('poc_stage evaluation_started');
+      const result = await opened.evaluate(mode => window.runPoc(mode), mode);
+      console.log('poc_stage evaluation_completed');
+      console.log(JSON.stringify({ event: 'render_complete', renderMs: result.renderMs,
+        totalMs: result.totalMs, pages: result.pages, photos: result.photos, nodeRssBytes: process.memoryUsage().rss }));
+      return Buffer.from(result.pdf, 'base64');
+    };
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => { timedOut = true; console.error('poc_stage page_timeout'); reject(new Error('Render timed out')); }, timeoutMs);
     });
-    page.on('console', message => {
-      const text = message.text();
-      if (text.startsWith('poc_stage ')) console.log(text);
-      else if (message.type() === 'error') console.error('browser_console_error', text.slice(0, 500));
-    });
-    page.on('pageerror', error => console.error('browser_error', error.message));
-    console.log('poc_stage page_load_started');
-    await page.goto(origin + '/assets/index.html', { waitUntil: 'load', timeout: 30000 });
-    console.log('poc_stage page_load_completed');
-    await page.waitForFunction(() => typeof window.runPoc === 'function');
-    console.log('poc_stage render_mode', mode);
-    console.log('poc_stage evaluation_started');
-    const result = await page.evaluate(mode => window.runPoc(mode), mode);
-    console.log('poc_stage evaluation_completed');
-    console.log(JSON.stringify({ event: 'render_complete', renderMs: result.renderMs,
-      totalMs: result.totalMs, pages: result.pages, photos: result.photos, nodeRssBytes: process.memoryUsage().rss }));
-    return Buffer.from(result.pdf, 'base64');
-  } finally {
-    clearTimeout(timer);
-    if (browser) await browser.close().catch(() => {});
-  }
+    try {
+      return await Promise.race([operation(), timeout]);
+    } finally {
+      clearTimeout(timer);
+      if (page) {
+        let cleanupTimer;
+        try {
+          await Promise.race([page.close(), new Promise((_, reject) => {
+            cleanupTimer = setTimeout(() => reject(new Error('Page close timed out')), cleanupTimeoutMs);
+          })]);
+        } catch (error) {
+          console.error('page_cleanup_failed', error.message);
+          onUnrecoverable();
+        } finally { clearTimeout(cleanupTimer); }
+      } else if (timedOut) {
+        console.error('page_cleanup_failed', 'Page creation did not finish');
+        onUnrecoverable();
+      }
+    }
+  };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+async function startServer() {
   const token = process.env.POC_TOKEN;
   if (!token || token.length < 32) throw new Error('Set POC_TOKEN to a random secret of at least 32 characters');
   const mode = resolveRenderMode(process.env.POC_RENDER_MODE);
   const port = Number(process.env.PORT || 3000);
-  createApp({ token, generate: () => generatePdf(port, mode) }).listen(port, '0.0.0.0', () => console.log(`Listening on ${port}`));
+  const { default: puppeteer } = await import('puppeteer-core');
+  console.log('poc_stage browser_launch_started');
+  const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/chromium',
+    headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader'] });
+  console.log('poc_stage browser_launch_completed');
+  let stopping = false;
+  browser.on('disconnected', () => {
+    if (!stopping) { console.error('browser_disconnected'); process.exit(1); }
+  });
+  const generate = createRenderer({ browser, port, mode, onUnrecoverable: () => { console.error('renderer_unrecoverable'); process.exit(1); } });
+  const server = createApp({ token, generate }).listen(port, '0.0.0.0', () => console.log(`Listening on ${port}`));
+  const shutdown = () => {
+    if (stopping) return;
+    stopping = true;
+    server.close(() => { void browser.close().finally(() => process.exit(0)); });
+    setTimeout(() => process.exit(1), 5000).unref();
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  startServer().catch(error => { console.error('startup_failed', error.message); process.exitCode = 1; });
 }
